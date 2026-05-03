@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="id" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catatan Keuangan Publik</title>
+    <!-- Tailwind & Icons -->
+    <script src="https://cdn.tailwindcss.com/3.4.1"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF for Real PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .app-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .tab-active { border-bottom: 3px solid #a78bfa; font-weight: 700; color: #a78bfa !important; }
+        .fade-in { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .toast-show { display: block !important; animation: toastIn 0.3s ease; }
+        @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        .chart-bar { display: flex; align-items: flex-end; gap: 8px; height: 150px; }
+        .chart-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
+        .chart-bar-fill { width: 100%; background: linear-gradient(to top, #7c3aed, #a78bfa); border-radius: 6px 6px 0 0; transition: height 0.5s ease; }
+    </style>
+</head>
+<body class="h-full bg-[#0f1117] text-[#e4e4e7]">
+    <div id="app" class="h-full w-full flex flex-col app-scroll">
+        <!-- Header -->
+        <header class="sticky top-0 z-30 px-4 pt-5 pb-3 bg-[#0f1117]">
+            <div class="max-w-lg mx-auto">
+                <h1 class="text-xl font-800 tracking-tight text-[#a78bfa]">Catatan Keuangan</h1>
+                <p class="text-xs mt-0.5 text-[#71717a]">Data tersimpan di browser Anda</p>
+            </div>
+        </header>
+
+        <!-- Tabs -->
+        <div class="sticky top-14 z-20 px-4 bg-[#0f1117] border-bottom border-[#27272a]">
+            <div class="max-w-lg mx-auto flex gap-4">
+                <button id="tabHome" onclick="switchTab('home')" class="px-1 py-3 text-sm tab-active">Transaksi</button>
+                <button id="tabReport" onclick="switchTab('report')" class="px-1 py-3 text-sm text-[#71717a]">Rekapan</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="flex-1">
+            <!-- Home Tab -->
+            <div id="homeTab" class="p-4 space-y-4">
+                <section class="grid grid-cols-2 gap-3 max-w-lg mx-auto">
+                    <div class="rounded-2xl p-4 bg-[#1a1b23] border border-[#27272a]">
+                        <div class="flex items-center gap-1.5 mb-1 text-[#34d399]">
+                            <i data-lucide="trending-up" class="w-4 h-4"></i> <span class="text-xs font-600">Pemasukan</span>
+                        </div>
+                        <p id="totalIncome" class="text-lg font-800">Rp 0</p>
+                    </div>
+                    <div class="rounded-2xl p-4 bg-[#1a1b23] border border-[#27272a]">
+                        <div class="flex items-center gap-1.5 mb-1 text-[#f87171]">
+                            <i data-lucide="trending-down" class="w-4 h-4"></i> <span class="text-xs font-600">Pengeluaran</span>
+                        </div>
+                        <p id="totalExpense" class="text-lg font-800">Rp 0</p>
+                    </div>
+                </section>
+
+                <div class="max-w-lg mx-auto rounded-2xl p-4 bg-gradient-to-br from-[#312e81] to-[#4c1d95] border border-[#4338ca]">
+                    <p class="text-xs font-500 text-[#c4b5fd]">Total Saldo</p>
+                    <p id="totalBalance" class="text-2xl font-800 mt-0.5">Rp 0</p>
+                </div>
+
+                <!-- Form -->
+                <section class="max-w-lg mx-auto rounded-2xl p-4 bg-[#1a1b23] border border-[#27272a]">
+                    <div class="flex rounded-xl overflow-hidden mb-3 bg-[#27272a]">
+                        <button id="btnIncome" onclick="setType('income')" class="flex-1 py-2.5 text-xs font-700 bg-[#166534] text-[#34d399]">Pemasukan</button>
+                        <button id="btnExpense" onclick="setType('expense')" class="flex-1 py-2.5 text-xs font-700 text-[#71717a]">Pengeluaran</button>
+                    </div>
+                    <input id="inputAmount" type="number" placeholder="Jumlah (Rp)" class="w-full rounded-xl px-3 py-2.5 bg-[#27272a] border border-[#3f3f46] mb-2 outline-none focus:ring-2 focus:ring-[#7c3aed]">
+                    <input id="inputDesc" type="text" placeholder="Keterangan" class="w-full rounded-xl px-3 py-2.5 bg-[#27272a] border border-[#3f3f46] mb-2 outline-none focus:ring-2 focus:ring-[#7c3aed]">
+                    <div class="flex gap-2 mb-3">
+                        <select id="inputCategory" class="flex-1 rounded-xl px-3 py-2.5 bg-[#27272a] border border-[#3f3f46] outline-none">
+                            <option value="Makanan">🍔 Makanan</option>
+                            <option value="Transport">🚗 Transport</option>
+                            <option value="Belanja">🛒 Belanja</option>
+                            <option value="Gaji">💰 Gaji</option>
+                            <option value="Bisnis">💼 Bisnis</option>
+                            <option value="Lainnya">📦 Lainnya</option>
+                        </select>
+                        <input id="inputDate" type="date" class="flex-1 rounded-xl px-3 py-2.5 bg-[#27272a] border border-[#3f3f46] outline-none">
+                    </div>
+                    <button onclick="addTransaction()" class="w-full rounded-xl py-3 bg-[#7c3aed] font-700 hover:opacity-90 active:scale-95 transition-all">+ Tambah</button>
+                </section>
+
+                <section class="max-w-lg mx-auto">
+                    <div class="flex justify-between mb-3"><p class="text-sm font-700 text-[#a78bfa]">Riwayat</p></div>
+                    <div id="txList" class="space-y-2"></div>
+                </section>
+            </div>
+
+            <!-- Report Tab -->
+            <div id="reportTab" class="hidden p-4 space-y-4 max-w-lg mx-auto">
+                <!-- Export Action Buttons -->
+                <div class="flex gap-2">
+                    <button onclick="exportCSV()" class="flex-1 rounded-xl py-2.5 text-sm font-700 flex items-center justify-center gap-1 bg-[#27272a] text-[#e4e4e7] hover:bg-[#3f3f46] transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+                    </button>
+                    <button onclick="exportPDF()" class="flex-1 rounded-xl py-2.5 text-sm font-700 flex items-center justify-center gap-1 bg-[#27272a] text-[#e4e4e7] hover:bg-[#3f3f46] transition-all">
+                        <i data-lucide="file-text" class="w-4 h-4"></i> Export PDF
+                    </button>
+                </div>
+
+                <div class="rounded-2xl p-4 bg-[#1a1b23] border border-[#27272a]">
+                    <p class="text-sm font-700 mb-4 text-[#a78bfa]">Statistik</p>
+                    <div class="chart-bar">
+                        <div class="chart-item"><div id="chartIncome" class="chart-bar-fill" style="height:0%"></div><p class="text-xs mt-1 text-[#34d399]">Masuk</p></div>
+                        <div class="chart-item"><div id="chartExpense" class="chart-bar-fill" style="height:0%; background: #f87171"></div><p class="text-xs mt-1 text-[#f87171]">Keluar</p></div>
+                    </div>
+                </div>
+                <div id="categoryReport" class="rounded-2xl p-4 bg-[#1a1b23] border border-[#27272a] space-y-2"></div>
+            </div>
+        </main>
+
+        <!-- Toast -->
+        <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl text-xs font-600 bg-[#7c3aed] text-white shadow-xl"></div>
+    </div>
+
+    <script>
+        let allData = JSON.parse(localStorage.getItem('my_finance_data')) || [];
+        let currentType = 'income';
+
+        // Initialize
+        document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+        renderApp();
+
+        function switchTab(tab) {
+            const isHome = tab === 'home';
+            document.getElementById('homeTab').classList.toggle('hidden', !isHome);
+            document.getElementById('reportTab').classList.toggle('hidden', isHome);
+            document.getElementById('tabHome').classList.toggle('tab-active', isHome);
+            document.getElementById('tabReport').classList.toggle('tab-active', !isHome);
+            if(!isHome) updateReport();
+        }
+
+        function setType(t) {
+            currentType = t;
+            const isInc = t === 'income';
+            document.getElementById('btnIncome').style.background = isInc ? '#166534' : 'transparent';
+            document.getElementById('btnIncome').style.color = isInc ? '#34d399' : '#71717a';
+            document.getElementById('btnExpense').style.background = !isInc ? '#7f1d1d' : 'transparent';
+            document.getElementById('btnExpense').style.color = !isInc ? '#f87171' : '#71717a';
+        }
+
+        function addTransaction() {
+            const amount = parseFloat(document.getElementById('inputAmount').value);
+            const desc = document.getElementById('inputDesc').value;
+            const category = document.getElementById('inputCategory').value;
+            const date = document.getElementById('inputDate').value;
+
+            if (!amount) return showToast('⚠️ Masukkan jumlah!');
+
+            const newTx = { id: Date.now(), type: currentType, amount, description: desc || category, category, date };
+            allData.push(newTx);
+            saveData();
+            
+            document.getElementById('inputAmount').value = '';
+            document.getElementById('inputDesc').value = '';
+            showToast('✅ Tersimpan!');
+            renderApp();
+        }
+
+        function deleteTx(id) {
+            allData = allData.filter(t => t.id !== id);
+            saveData();
+            renderApp();
+            showToast('🗑️ Dihapus');
+        }
+
+        function saveData() {
+            localStorage.setItem('my_finance_data', JSON.stringify(allData));
+        }
+
+        function renderApp() {
+            const list = document.getElementById('txList');
+            const incEl = document.getElementById('totalIncome');
+            const expEl = document.getElementById('totalExpense');
+            const balEl = document.getElementById('totalBalance');
+
+            let inc = 0, exp = 0;
+            list.innerHTML = '';
+
+            allData.sort((a,b) => new Date(b.date) - new Date(a.date)).forEach(t => {
+                if (t.type === 'income') inc += t.amount; else exp += t.amount;
+                
+                const div = document.createElement('div');
+                div.className = 'flex items-center justify-between p-3 bg-[#1a1b23] border border-[#27272a] rounded-xl fade-in';
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-[#27272a] rounded-lg">${getEmoji(t.category)}</div>
+                        <div>
+                            <p class="text-sm font-600">${t.description}</p>
+                            <p class="text-[10px] text-[#71717a]">${t.date}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-700 ${t.type === 'income' ? 'text-[#34d399]' : 'text-[#f87171]'}">
+                            ${t.type === 'income' ? '+' : '-'}Rp ${t.amount.toLocaleString('id-ID')}
+                        </span>
+                        <button onclick="deleteTx(${t.id})" class="text-[#3f3f46] hover:text-red-400 transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+
+            if(allData.length === 0) {
+                list.innerHTML = '<p class="text-center text-sm text-[#71717a] py-6">Belum ada transaksi</p>';
+            }
+
+            incEl.textContent = `Rp ${inc.toLocaleString('id-ID')}`;
+            expEl.textContent = `Rp ${exp.toLocaleString('id-ID')}`;
+            balEl.textContent = `Rp ${(inc - exp).toLocaleString('id-ID')}`;
+            lucide.createIcons();
+        }
+
+        function updateReport() {
+            let inc = 0, exp = 0;
+            const cats = {};
+            allData.forEach(t => {
+                if(t.type === 'income') inc += t.amount;
+                else {
+                    exp += t.amount;
+                    cats[t.category] = (cats[t.category] || 0) + t.amount;
+                }
+            });
+
+            const max = Math.max(inc, exp, 1);
+            document.getElementById('chartIncome').style.height = (inc/max * 100) + '%';
+            document.getElementById('chartExpense').style.height = (exp/max * 100) + '%';
+
+            const catBox = document.getElementById('categoryReport');
+            catBox.innerHTML = '<p class="text-xs font-700 text-[#a78bfa] mb-2">Pengeluaran Per Kategori</p>';
+            
+            if(Object.keys(cats).length === 0) {
+                 catBox.innerHTML += '<p class="text-xs text-[#71717a]">Tidak ada data pengeluaran</p>';
+            } else {
+                // Urutkan dari pengeluaran terbesar
+                Object.entries(cats).sort((a,b) => b[1] - a[1]).forEach(([name, val]) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex justify-between text-sm py-1 border-b border-[#27272a] last:border-0';
+                    row.innerHTML = `<span>${getEmoji(name)} ${name}</span><span class="font-600 text-[#e4e4e7]">Rp ${val.toLocaleString('id-ID')}</span>`;
+                    catBox.appendChild(row);
+                });
+            }
+        }
+
+        // --- FITUR EXPORT CSV ---
+        function exportCSV() {
+            if (allData.length === 0) return showToast('⚠️ Tidak ada data untuk diekspor!');
+
+            const headers = ['Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah (Rp)'];
+            
+            // Format data CSV
+            const rows = allData.sort((a,b) => new Date(b.date) - new Date(a.date)).map(d => [
+                d.date,
+                d.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+                d.category,
+                `"${d.description}"`, // Escape jika ada koma di keterangan
+                d.amount
+            ]);
+
+            const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            
+            // Trigger download
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `Rekapan_Keuangan_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showToast('✅ Berhasil Export CSV!');
+        }
+
+        // --- FITUR EXPORT PDF ---
+        function exportPDF() {
+            if (allData.length === 0) return showToast('⚠️ Tidak ada data untuk diekspor!');
+            if (!window.jspdf || !window.jspdf.jsPDF) return showToast('⏳ Loading library PDF, coba lagi.');
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Judul PDF
+            doc.setFontSize(16);
+            doc.text("Rekapan Catatan Keuangan", 14, 20);
+
+            // Sub-judul / Tanggal Cetak
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Dicetak pada: ${new Date().toLocaleDateString('id-ID')}`, 14, 28);
+
+            // Kalkulasi Total
+            let totalInc = 0; let totalExp = 0;
+            const tableBody = allData.sort((a,b) => new Date(b.date) - new Date(a.date)).map(d => {
+                if (d.type === 'income') totalInc += d.amount;
+                else totalExp += d.amount;
+                
+                return [
+                    d.date,
+                    d.type === 'income' ? 'Masuk' : 'Keluar',
+                    d.category,
+                    d.description,
+                    `Rp ${d.amount.toLocaleString('id-ID')}`
+                ];
+            });
+
+            // Membuat Tabel menggunakan autoTable plugin
+            doc.autoTable({
+                startY: 35,
+                head: [['Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah']],
+                body: tableBody,
+                theme: 'grid',
+                headStyles: { fillColor: [124, 58, 237] }, // Warna Ungu menyesuaikan tema
+                styles: { fontSize: 9 }
+            });
+
+            // Menambahkan Ringkasan Total di bagian bawah tabel
+            const finalY = doc.lastAutoTable.finalY || 35;
+            doc.setTextColor(0);
+            doc.setFontSize(11);
+            doc.text(`Total Pemasukan: Rp ${totalInc.toLocaleString('id-ID')}`, 14, finalY + 10);
+            doc.text(`Total Pengeluaran: Rp ${totalExp.toLocaleString('id-ID')}`, 14, finalY + 16);
+            doc.setFont('', 'bold');
+            doc.text(`Total Saldo: Rp ${(totalInc - totalExp).toLocaleString('id-ID')}`, 14, finalY + 24);
+
+            // Trigger unduhan PDF
+            doc.save(`Rekapan_Keuangan_${new Date().toISOString().split('T')[0]}.pdf`);
+            showToast('✅ Berhasil Export PDF!');
+        }
+
+        function getEmoji(c) {
+            const em = { Makanan:'🍔', Transport:'🚗', Belanja:'🛒', Gaji:'💰', Bisnis:'💼', Lainnya:'📦' };
+            return em[c] || '📝';
+        }
+
+        function showToast(m) {
+            const t = document.getElementById('toast');
+            t.textContent = m;
+            t.classList.add('toast-show');
+            setTimeout(() => t.classList.remove('toast-show'), 2000);
+        }
+    </script>
+</body>
+</html>
